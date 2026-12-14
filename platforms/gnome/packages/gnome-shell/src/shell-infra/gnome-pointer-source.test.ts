@@ -33,6 +33,7 @@ function movedOn(monitorId: string) {
 
 describe('GnomePointerSource', () => {
     const emit = vi.fn();
+    const info = vi.fn();
     const warn = vi.fn();
     const disconnect = vi.fn();
     let onPositionInvalidated: () => void;
@@ -66,7 +67,7 @@ describe('GnomePointerSource', () => {
             },
         });
         pointerSource = new GnomePointerSource(
-            { warn, error: vi.fn() } as unknown as LoggerPort,
+            { info, warn, error: vi.fn() } as unknown as LoggerPort,
             { emit },
             {
                 getMonitorIdByIndex: (index) => monitorIds[index]!,
@@ -118,7 +119,7 @@ describe('GnomePointerSource', () => {
         expect(emit).not.toHaveBeenCalled();
     });
 
-    it('logs and skips when the departed monitor is gone', () => {
+    it('skips without warning the user when the departed monitor is gone', () => {
         moveTo(2000, 1);
         runDueSources();
         emit.mockClear();
@@ -128,7 +129,8 @@ describe('GnomePointerSource', () => {
         monitorIds = ['left', undefined as unknown as string];
         runDueSources();
 
-        expect(warn).toHaveBeenCalledOnce();
+        expect(info).toHaveBeenCalledOnce();
+        expect(warn).not.toHaveBeenCalled();
         expect(emit).not.toHaveBeenCalled();
     });
 

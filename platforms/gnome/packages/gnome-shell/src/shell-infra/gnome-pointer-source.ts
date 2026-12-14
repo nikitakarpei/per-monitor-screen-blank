@@ -117,7 +117,8 @@ export class GnomePointerSource implements PointerSource, Disposable {
                     previous.monitorIndex,
                 );
             if (previousMonitorId === undefined) {
-                this.#logger.warn(
+                // Not a warning: unplugging is normal, and warnings notify the user.
+                this.#logger.info(
                     'pointer left a monitor that is no longer connected; skipping this sample',
                 );
                 return;
