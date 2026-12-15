@@ -16,7 +16,8 @@ export class GnomePointerSource implements PointerSource, Disposable {
     readonly #indexResolver: GnomeMonitorIndex;
     readonly #emitter: PlatformEventEmitter;
     readonly #logger: LoggerPort;
-    #sampleSourceId?: number;
+    #cooldownSourceId?: number;
+    #movedDuringCooldown = false;
     #lastMonitorIndex: number;
 
     constructor(
@@ -32,16 +33,16 @@ export class GnomePointerSource implements PointerSource, Disposable {
 
         this.#cursorTracker.connectObject(
             'position-invalidated',
-            () => this.#scheduleSample(),
+            () => this.#onPointerMoved(),
             this,
         );
     }
 
     dispose(): void {
         this.#cursorTracker.disconnectObject(this);
-        if (this.#sampleSourceId !== undefined) {
-            void GLib.Source.remove(this.#sampleSourceId);
-            this.#sampleSourceId = undefined;
+        if (this.#cooldownSourceId !== undefined) {
+            void GLib.Source.remove(this.#cooldownSourceId);
+            this.#cooldownSourceId = undefined;
         }
     }
 
@@ -54,28 +55,38 @@ export class GnomePointerSource implements PointerSource, Disposable {
         return { x, y, monitorId };
     }
 
-    /** Coalesces the per-motion-event signal into one sample per interval. */
-    #scheduleSample(): void {
-        if (this.#sampleSourceId !== undefined) {
+    #onPointerMoved(): void {
+        if (this.#cooldownSourceId !== undefined) {
+            this.#movedDuringCooldown = true;
             return;
         }
 
-        this.#sampleSourceId = GLib.timeout_add(
+        this.#publishAndCoolDown();
+    }
+
+    /** Publishes now, then at most once per interval while motion continues. */
+    #publishAndCoolDown(): void {
+        this.#movedDuringCooldown = false;
+        this.#cooldownSourceId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             SAMPLE_INTERVAL_MS,
             () => {
-                this.#sampleSourceId = undefined;
-                try {
-                    this.#publishMovement();
-                } catch (error) {
-                    this.#logger.error(
-                        `failed to handle pointer sample`,
-                        error as object | undefined,
-                    );
+                this.#cooldownSourceId = undefined;
+                if (this.#movedDuringCooldown) {
+                    this.#publishAndCoolDown();
                 }
                 return GLib.SOURCE_REMOVE;
             },
         );
+
+        try {
+            this.#publishMovement();
+        } catch (error) {
+            this.#logger.error(
+                `failed to handle pointer sample`,
+                error as object | undefined,
+            );
+        }
     }
 
     #publishMovement(): void {

@@ -21,7 +21,8 @@ vi.mock('gi://GLib', () => {
 });
 
 function runDueSources(): void {
-    for (const [id, callback] of sources) {
+    const due = [...sources];
+    for (const [id, callback] of due) {
         sources.delete(id);
         callback();
     }
@@ -80,26 +81,46 @@ describe('GnomePointerSource', () => {
         vi.unstubAllGlobals();
     });
 
-    it('publishes the first movement after construction', () => {
+    it('publishes the first movement immediately', () => {
         moveTo(5, 0);
-        runDueSources();
 
         expect(emittedEvents()).toEqual([movedOn('left')]);
     });
 
-    it('coalesces a burst of motion into one sample of the latest position', () => {
+    it('holds further motion until the interval ends, then publishes it once', () => {
         moveTo(5, 0);
         moveTo(6, 0);
         moveTo(2000, 1);
+        expect(emittedEvents()).toEqual([movedOn('left')]);
 
-        expect(sources.size).toBe(1);
+        emit.mockClear();
         runDueSources();
+
         expect(emittedEvents().at(-1)).toEqual(movedOn('right'));
+    });
+
+    it('keeps limiting the rate while motion continues', () => {
+        moveTo(5, 0);
+        moveTo(6, 0);
+        runDueSources();
+        emit.mockClear();
+
+        moveTo(7, 0);
+
+        expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('goes idle when nothing moved during the interval', () => {
+        moveTo(5, 0);
+        emit.mockClear();
+        runDueSources();
+
+        expect(emit).not.toHaveBeenCalled();
+        expect(sources.size).toBe(0);
     });
 
     it('reports the departed monitor before the change and the entered one', () => {
         moveTo(2000, 1);
-        runDueSources();
 
         expect(emittedEvents()).toEqual([
             movedOn('left'),
@@ -113,7 +134,6 @@ describe('GnomePointerSource', () => {
 
     it('counts motion that leaves the cursor in place, as at a screen edge', () => {
         onPositionInvalidated();
-        runDueSources();
 
         expect(emittedEvents()).toEqual([movedOn('left')]);
     });
@@ -125,8 +145,6 @@ describe('GnomePointerSource', () => {
         monitorIds = ['left'];
 
         moveTo(10, 0);
-        monitorIds = ['left', undefined as unknown as string];
-        runDueSources();
 
         expect(info).toHaveBeenCalledOnce();
         expect(warn).not.toHaveBeenCalled();
