@@ -45,3 +45,48 @@ jobs:
           gh release create "$tag" --draft --title "${tag}" --generate-notes
           gh release upload "$tag" "$zip_path" "$sha256_path"
           gh release edit "$tag" --draft=false
+
+  publish-ego:
+    name: Upload to extensions.gnome.org
+    needs: release
+    runs-on: ubuntu-latest
+    # Manual approval gate. Create the `extensions-gnome-org` environment in
+    # Settings -> Environments and add the maintainers who may approve releases
+    # under "Required reviewers". The job pauses until one of them approves.
+    # Store GNOME_EXTENSIONS_USERNAME / GNOME_EXTENSIONS_PASSWORD as secrets on
+    # that environment so they are only exposed after approval.
+    environment:
+      name: extensions-gnome-org
+      url: https://extensions.gnome.org/extension/9702/per-monitor-screen-blank/
+    env:
+      # Pinned by digest. The murar8/gnome-extensions-action wrapper resolves
+      # its image to :latest internally, so pinning the action ref would not pin
+      # the executed code; invoking the container directly does.
+      EGO_TOOL_IMAGE: ghcr.io/murar8/gnome-extensions-action@sha256:7ec4b9078f973488c1c68c4517772181b6d5bf762eb9eb42f2e3619c8886314c
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension-zip
+          path: platforms/gnome/dist
+
+      - name: Upload the release to extensions.gnome.org
+        env:
+          EGO_USERNAME: ${{ secrets.GNOME_EXTENSIONS_USERNAME }}
+          EGO_PASSWORD: ${{ secrets.GNOME_EXTENSIONS_PASSWORD }}
+        run: |
+          set -eu
+          uuid="per-monitor-screen-blank@nikitakarpei.github.io"
+          # Upload the zip built by platforms/gnome/scripts/package-ego-zip.sh.
+          # The build uses preserveModules, so `gnome-extensions pack`'s
+          # whitelist would drop the runtime core/ and platforms/ module tree.
+          # The password is piped over stdin so it never lands on disk or in the
+          # process argument list.
+          printf '%s\n' "$EGO_PASSWORD" | docker run --rm --interactive \
+            --volume "$PWD:/github/workspace" \
+            --workdir /github/workspace \
+            --entrypoint gnome-extensions \
+            "$EGO_TOOL_IMAGE" \
+            upload --accept-tos \
+              --user "$EGO_USERNAME" \
+              --password-file - \
+              "platforms/gnome/dist/$uuid.zip"
