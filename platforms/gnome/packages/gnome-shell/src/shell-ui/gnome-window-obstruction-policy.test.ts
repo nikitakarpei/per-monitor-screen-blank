@@ -89,31 +89,17 @@ describe('GnomeWindowObstructionPolicy', () => {
         vi.unstubAllGlobals();
     });
 
-    const observedProperties = () =>
-        [...window.handlers.values()]
-            .map(({ name }) => name)
-            .filter((name) => name.startsWith('notify::'))
-            .toSorted((a, b) => a.localeCompare(b));
-
-    it('watches the Meta.Window properties is_maximized() and minimized depend on', () => {
-        expect(observedProperties()).toEqual([
-            'notify::maximized-horizontally',
-            'notify::maximized-vertically',
-            'notify::minimized',
-        ]);
-    });
-
     it('disables unredirection when a window on a blank monitor maximizes', () => {
         window.maximized = true;
-        window.emit('notify::maximized-vertically');
+        window.emit('notify');
         expect(disableUnredirect).toHaveBeenCalledOnce();
     });
 
     it('enables unredirection again when that window minimizes', () => {
         window.maximized = true;
-        window.emit('notify::maximized-vertically');
+        window.emit('notify');
         window.minimized = true;
-        window.emit('notify::minimized');
+        window.emit('notify');
         expect(enableUnredirect).toHaveBeenCalledOnce();
     });
 
@@ -129,7 +115,7 @@ describe('GnomeWindowObstructionPolicy', () => {
 
     it('re-enables unredirection on dispose if it had disabled it', () => {
         window.maximized = true;
-        window.emit('notify::maximized-horizontally');
+        window.emit('notify');
         policy.dispose();
         expect(enableUnredirect).toHaveBeenCalledOnce();
     });

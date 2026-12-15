@@ -6,14 +6,6 @@ interface WindowObstructionPolicyConfig {
     getDisableWindowObstructionPolicy(): boolean;
 }
 
-// Keep in step with what #hasTrackedMonitorWithObstructingWindow reads.
-// Meta.Window has no `maximized` property; is_maximized() needs both below.
-const OBSTRUCTION_RELEVANT_WINDOW_PROPERTIES = [
-    'maximized-horizontally',
-    'maximized-vertically',
-    'minimized',
-] as const;
-
 export class GnomeWindowObstructionPolicy implements Disposable {
     readonly #logger: LoggerPort;
     readonly #eventBus: PlatformEventSubscriber;
@@ -112,18 +104,16 @@ export class GnomeWindowObstructionPolicy implements Disposable {
             return;
         }
 
-        const signalIds = OBSTRUCTION_RELEVANT_WINDOW_PROPERTIES.map(
-            (property) =>
-                window.connect(`notify::${property}`, () => {
-                    this.#updateUnredirectState();
-                }),
-        );
-        signalIds.push(
+        // Any window property can change the answer, so re-check on all of them.
+        const signalIds = [
+            window.connect('notify', () => {
+                this.#updateUnredirectState();
+            }),
             window.connect('unmanaged', () => {
                 this.#disconnectWindow(window);
                 this.#updateUnredirectState();
             }),
-        );
+        ];
 
         this.#windowSignals.set(window, signalIds);
     }
