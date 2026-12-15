@@ -22,7 +22,6 @@ describe('windows obstructing a blank monitor', () => {
     it('disables unredirection while a window is maximized and restores it on minimize', async () => {
         await desktop.restAt(middleOfMonitor(0));
         await desktop.openWindow(WINDOW_TITLE);
-        await desktop.focusWindow(WINDOW_TITLE);
 
         // Without this wait, the mapping re-evaluates the policy by accident.
         await delay(3000);

@@ -82,10 +82,6 @@ export class TestDesktop {
         ).toBe(0);
     }
 
-    async focusWindow(title: string): Promise<void> {
-        await this.probe(`focusWindow(${JSON.stringify(title)})`);
-    }
-
     async maximizeWindow(title: string): Promise<void> {
         await this.probe(`maximizeWindow(${JSON.stringify(title)})`);
     }

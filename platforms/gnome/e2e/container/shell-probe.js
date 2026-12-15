@@ -23,7 +23,6 @@ export function createProbe() {
         .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     let jitterSourceId = null;
 
-    // Tests check these calls, not the extension's log text.
     const unredirectCalls = [];
     for (const method of ['disable_unredirect', 'enable_unredirect']) {
         const original = global.compositor[method].bind(global.compositor);
@@ -78,8 +77,6 @@ export function createProbe() {
                 .getSources()
                 .flatMap((source) => source.notifications)
                 .map((notification) => notification.title),
-        // A client we did not launch asks for attention until focused.
-        focusWindow: (title) => Main.activateWindow(findWindow(title)),
         maximizeWindow: (title) => findWindow(title).maximize(),
         minimizeWindow: (title) => findWindow(title).minimize(),
         windowMonitor: (title) => findWindow(title).get_monitor(),
