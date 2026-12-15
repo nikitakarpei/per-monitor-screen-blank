@@ -1,6 +1,7 @@
 // Fails when the built extension imports a GNOME Shell module that a GNOME
 // version does not ship. Checks the versions declared in metadata.json, or the
-// gnome-shell git refs given as arguments (for example: main).
+// gnome-shell git refs given as arguments (for example: main). A declared
+// version with no stable branch yet is checked at its latest tag.
 //
 // Catches removed or moved modules only, not removed members or signals.
 
@@ -9,6 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
+
+import { fetchTagNames, latestTagOf } from './gnome-releases.js';
 
 const GNOME_PLATFORM_ROOT = path.resolve(import.meta.dirname, '..');
 const UPSTREAM = 'https://raw.githubusercontent.com/GNOME/gnome-shell';
@@ -103,6 +106,29 @@ export function refsToCheck(requestedRefs, declaredVersions) {
     return refs;
 }
 
+// Upstream branches gnome-N only around the final release of N.
+export async function publishedRef(ref, { hasRef, listTags }) {
+    const version = ref.match(/^gnome-(\d+)$/)?.[1];
+    if (!version || (await hasRef(ref))) {
+        return ref;
+    }
+    const tag = latestTagOf(Number(version), await listTags());
+    if (!tag) {
+        throw new Error(`GNOME Shell ${version} has no branch and no tag`);
+    }
+    console.warn(`no ${ref} branch upstream yet; checking the ${tag} tag`);
+    return tag;
+}
+
+async function hasUpstreamRef(ref) {
+    const url = `${UPSTREAM}/${ref}/${SIDES[0].resourceList}`;
+    const response = await fetch(url, { method: 'HEAD' });
+    if (!response.ok && response.status !== 404) {
+        throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+    return response.ok;
+}
+
 async function fetchResourceList(ref, resourceList) {
     const url = `${UPSTREAM}/${ref}/${resourceList}`;
     const response = await fetch(url);
@@ -132,7 +158,11 @@ async function main(requestedRefs) {
     const readModule = (file) =>
         readFile(path.join(extensionDirectory, file), 'utf8');
 
-    for (const ref of refs) {
+    for (const requested of refs) {
+        const ref = await publishedRef(requested, {
+            hasRef: hasUpstreamRef,
+            listTags: fetchTagNames,
+        });
         const results = await checkImports(readModule, (resourceList) =>
             fetchResourceList(ref, resourceList),
         );

@@ -1,0 +1,65 @@
+name: GNOME releases
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two runs at once could both open the pull request.
+concurrency:
+  group: gnome-releases
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      releases: ${{ steps.newer.outputs.releases }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Look for GNOME Shell releases the extension does not declare
+        id: newer
+        run: node platforms/gnome/scripts/gnome-releases.js
+
+  propose:
+    needs: detect
+    if: needs.detect.outputs.releases != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ${{ fromJSON(needs.detect.outputs.releases) }}
+    name: Propose GNOME ${{ matrix.release.major }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Open or update the pull request
+        run: node platforms/gnome/scripts/propose-gnome-release.js
+        env:
+          MAJOR: ${{ matrix.release.major }}
+          TAG: ${{ matrix.release.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com

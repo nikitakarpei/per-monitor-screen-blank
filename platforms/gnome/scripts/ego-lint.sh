@@ -31,4 +31,19 @@ if [ ! -f "$reviewer_ego_lint" ] || [ ! -r "$reviewer_ego_lint" ]; then
   exit 1
 fi
 
-sh "$reviewer_ego_lint" "$src" --no-report
+# The bundled ego-lint takes GNOME 50 for the current stable release, so it counts
+# 51 and the next major as two development releases. extensions.gnome.org
+# enforces the real limit at upload.
+silenced_rule="metadata/shell-version-dev-limit"
+
+status=0
+report="$(sh "$reviewer_ego_lint" "$src" --no-report)" || status=$?
+printf '%s\n' "$report"
+
+failures="$(printf '%s\n' "$report" | grep '\[FAIL\]' || true)"
+# No [FAIL] line at all means ego-lint itself broke, which must stay a failure.
+if [ -n "$failures" ] && ! printf '%s\n' "$failures" | grep -qv "$silenced_rule"; then
+  printf 'NOTE: ignoring %s, the only failure\n' "$silenced_rule" >&2
+  exit 0
+fi
+exit "$status"
