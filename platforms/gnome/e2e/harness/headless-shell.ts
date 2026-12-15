@@ -24,17 +24,28 @@ async function podman(...parameters: string[]): Promise<string> {
     return parameters[0] === 'logs' ? stdout + stderr : stdout;
 }
 
+async function buildImage(gnomeVersion: number, image: string): Promise<void> {
+    const { stdout } = await run(
+        'bash',
+        [
+            path.join(containerDirectory, 'build-image.sh'),
+            String(gnomeVersion),
+            image,
+        ],
+        { maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (!stdout.startsWith(`GNOME Shell ${String(gnomeVersion)}.`)) {
+        throw new Error(
+            `wanted GNOME Shell ${String(gnomeVersion)}, image has ${stdout.trim()}`,
+        );
+    }
+}
+
 /** A GNOME Shell with the built extension, running headless in a container. */
 export class HeadlessShell {
     static async start(gnomeVersion: number): Promise<HeadlessShell> {
         const image = `pmsb-e2e:${String(gnomeVersion)}`;
-        await podman(
-            'build',
-            '--quiet',
-            `--build-arg=FEDORA=${String(gnomeVersion - 6)}`,
-            `--tag=${image}`,
-            containerDirectory,
-        );
+        await buildImage(gnomeVersion, image);
         const container = `pmsb-e2e-${String(gnomeVersion)}-${String(process.pid)}`;
         await podman(
             'run',
@@ -54,7 +65,7 @@ export class HeadlessShell {
             '/container/session.sh',
         );
         const shell = new HeadlessShell(container);
-        await shell.waitForStartup(gnomeVersion);
+        await shell.waitForStartup();
         return shell;
     }
 
@@ -102,7 +113,7 @@ export class HeadlessShell {
         await podman('rm', '--force', '--time=0', this.container);
     }
 
-    private async waitForStartup(gnomeVersion: number): Promise<void> {
+    private async waitForStartup(): Promise<void> {
         const deadline = Date.now() + BOOT_TIMEOUT_MS;
         for (;;) {
             try {
@@ -120,13 +131,6 @@ export class HeadlessShell {
                 }
                 await delay(500);
             }
-        }
-        const reported = await this.exec('gnome-shell', '--version');
-        if (!reported.startsWith(`GNOME Shell ${String(gnomeVersion)}.`)) {
-            await this.stop();
-            throw new Error(
-                `wanted GNOME Shell ${String(gnomeVersion)}, image has ${reported}`,
-            );
         }
     }
 }

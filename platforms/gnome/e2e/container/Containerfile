@@ -1,4 +1,3 @@
-# Fedora release N ships GNOME Shell N + 6.
 ARG FEDORA
 FROM registry.fedoraproject.org/fedora:${FEDORA}
 RUN dnf -y -q --setopt=install_weak_deps=False install \
