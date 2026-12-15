@@ -32,36 +32,36 @@ jobs:
 
       - name: Run audit
         id: audit
-        run: |
-          output=$(npm audit --audit-level=high 2>&1) || true
-          echo "result<<EOF" >> "$GITHUB_OUTPUT"
-          echo "$output" >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
-          npm audit --audit-level=high
+        # "bash" turns pipefail on, so a failing audit still fails through tee.
+        shell: bash
+        run: npm audit --audit-level=high 2>&1 | tee "$RUNNER_TEMP/audit-report.txt"
 
+      # The report is third-party text. It is only ever read as a file, never
+      # pasted into a script, where bash would run what it contains.
       - name: Create issue on failure
-        if: failure()
+        if: failure() && steps.audit.outcome == 'failure'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          body="## npm audit found high or critical vulnerabilities
+          body="$RUNNER_TEMP/audit-issue.md"
+          {
+            echo "## npm audit found high or critical vulnerabilities"
+            echo "Failing as of $(date -u +%Y-%m-%d)."
+            echo
+            echo '~~~~'
+            cat "$RUNNER_TEMP/audit-report.txt"
+            echo '~~~~'
+            echo
+            echo 'Run npm audit locally for details, then npm audit fix if safe.'
+          } > "$body"
 
-          \`\`\`
-          ${{ steps.audit.outputs.result }}
-          \`\`\`
-
-          Run \`npm audit\` locally for details, then \`npm audit fix\` if safe."
-
-          existing=$(gh issue list --label "security-audit" --state open --json number --jq '.[0].number' || true)
+          gh label create security-audit --force --color B60205 \
+            --description "Reported by the dependency audit"
+          existing=$(gh issue list --label security-audit --state open \
+            --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "Audit still failing as of $(date -u +%Y-%m-%d):
-
-          \`\`\`
-          ${{ steps.audit.outputs.result }}
-          \`\`\`"
+            gh issue comment "$existing" --body-file "$body"
           else
-            gh issue create \
-              --title "npm audit: high/critical vulnerabilities found" \
-              --body "$body" \
-              --label "security-audit"
+            gh issue create --title "npm audit: high/critical vulnerabilities found" \
+              --label security-audit --body-file "$body"
           fi
