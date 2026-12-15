@@ -28,6 +28,34 @@ export function parseTag(name) {
 const isLater = ([stage, respin], [otherStage, otherRespin]) =>
     stage === otherStage ? respin > otherRespin : stage > otherStage;
 
+// The latest release of each major among the tags, oldest major first.
+function latestOfEachMajor(releases) {
+    const latest = new Map();
+    for (const release of releases) {
+        const known = latest.get(release.major);
+        if (!known || isLater(release.rank, known.rank)) {
+            latest.set(release.major, release);
+        }
+    }
+    return [...latest.values()].sort((one, other) => one.major - other.major);
+}
+
+export function latestTagOf(major, tagNames) {
+    const releases = tagNames.map(parseTag).filter(Boolean);
+    return latestOfEachMajor(releases).find(
+        (release) => release.major === major,
+    )?.tag;
+}
+
+export async function fetchTagNames() {
+    const response = await fetch(TAGS_URL);
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status} for ${TAGS_URL}`);
+    }
+    const tags = await response.json();
+    return tags.map(({ name }) => name);
+}
+
 export function undeclaredReleases(tagNames, declaredVersions) {
     const newestDeclared = Math.max(...declaredVersions.map(Number));
     if (!Number.isInteger(newestDeclared)) {
@@ -44,19 +72,10 @@ export function undeclaredReleases(tagNames, declaredVersions) {
     if (!releases.some(Boolean)) {
         throw new Error('no GNOME Shell release among the tags');
     }
-    const latest = new Map();
-    for (const release of releases) {
-        if (!release || release.major <= newestDeclared) {
-            continue;
-        }
-        const known = latest.get(release.major);
-        if (!known || isLater(release.rank, known.rank)) {
-            latest.set(release.major, release);
-        }
-    }
-    return [...latest.values()]
-        .sort((one, other) => one.major - other.major)
-        .map(({ major, tag }) => ({ major, tag }));
+    const newer = releases.filter(
+        (release) => release && release.major > newestDeclared,
+    );
+    return latestOfEachMajor(newer).map(({ major, tag }) => ({ major, tag }));
 }
 
 async function main() {
@@ -66,13 +85,8 @@ async function main() {
             'utf8',
         ),
     );
-    const response = await fetch(TAGS_URL);
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status} for ${TAGS_URL}`);
-    }
-    const tags = await response.json();
     const releases = undeclaredReleases(
-        tags.map(({ name }) => name),
+        await fetchTagNames(),
         metadata['shell-version'],
     );
     const output = `releases=${JSON.stringify(releases)}`;

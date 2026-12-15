@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 
-# Two runs at once could both open the issue.
+# Two runs at once could both open the pull request.
 concurrency:
   group: gnome-releases
 
@@ -31,74 +31,35 @@ jobs:
         id: newer
         run: node platforms/gnome/scripts/gnome-releases.js
 
-  try:
+  propose:
     needs: detect
     if: needs.detect.outputs.releases != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     permissions:
-      contents: read
-      issues: write
+      contents: write
+      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
         release: ${{ fromJSON(needs.detect.outputs.releases) }}
-    name: Try GNOME ${{ matrix.release.major }}
-    env:
-      MAJOR: ${{ matrix.release.major }}
-      TAG: ${{ matrix.release.tag }}
-      NO_COLOR: '1'
+    name: Propose GNOME ${{ matrix.release.major }}
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 1
-          persist-credentials: false
+          ref: main
+          fetch-depth: 0
 
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-          cache: npm
 
-      - run: npm ci
-
-      # Without this the Shell refuses to load the extension.
-      - name: Declare the new version in this checkout
-        run: |
-          metadata=platforms/gnome/assets/metadata.json
-          jq --arg major "$MAJOR" '."shell-version" += [$major]' "$metadata" > "$RUNNER_TEMP/metadata.json"
-          cp "$RUNNER_TEMP/metadata.json" "$metadata"
-
-      - run: npm run build:gnome
-
-      - name: Check GNOME Shell imports
-        id: imports
-        continue-on-error: true
-        shell: bash
-        run: node platforms/gnome/scripts/check-shell-imports.js "$TAG" 2>&1 | tee "$RUNNER_TEMP/imports.log"
-
-      - name: Build the Fedora image
-        id: image
-        continue-on-error: true
-        run: |
-          version="$(bash platforms/gnome/e2e/container/build-image.sh "$MAJOR" "pmsb-e2e:$MAJOR")"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Run end-to-end tests
-        id: e2e
-        if: startsWith(steps.image.outputs.version, format('GNOME Shell {0}.', matrix.release.major))
-        continue-on-error: true
-        shell: bash
-        run: npm run test:e2e 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+      - name: Open or update the pull request
+        run: node platforms/gnome/scripts/propose-gnome-release.js
         env:
-          GNOME_VERSION: ${{ matrix.release.major }}
-
-      - name: Report
-        run: node platforms/gnome/scripts/report-gnome-release.js
-        env:
+          MAJOR: ${{ matrix.release.major }}
+          TAG: ${{ matrix.release.tag }}
           GH_TOKEN: ${{ github.token }}
-          IMAGE: ${{ steps.image.outputs.version }}
-          IMPORTS_OUTCOME: ${{ steps.imports.outcome }}
-          IMPORTS_LOG: ${{ runner.temp }}/imports.log
-          E2E_OUTCOME: ${{ steps.e2e.outcome }}
-          E2E_LOG: ${{ runner.temp }}/e2e.log
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com

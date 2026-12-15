@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
     checkImports,
     importsOf,
+    publishedRef,
     refsToCheck,
     resourceImportsReachableFrom,
     resourcesListedIn,
@@ -102,6 +103,33 @@ describe('refsToCheck', () => {
 
     it('fails when there is nothing to check', () => {
         expect(() => refsToCheck([], [])).toThrow('no shell-version');
+    });
+});
+
+describe('publishedRef', () => {
+    const upstream = (branches) => ({
+        hasRef: async (ref) => branches.includes(ref),
+        listTags: async () => ['52.alpha', '52.beta', '51.2'],
+    });
+
+    it('keeps a branch that exists', async () => {
+        expect(await publishedRef('gnome-51', upstream(['gnome-51']))).toBe(
+            'gnome-51',
+        );
+    });
+
+    it('uses the latest tag of a version with no branch yet', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        expect(await publishedRef('gnome-52', upstream([]))).toBe('52.beta');
+        expect(warn).toHaveBeenCalledOnce();
+        warn.mockRestore();
+    });
+
+    it('fails for a version with neither', async () => {
+        await expect(publishedRef('gnome-53', upstream([]))).rejects.toThrow(
+            'no branch and no tag',
+        );
     });
 });
 

@@ -5,7 +5,7 @@
                 "platforms/gnome/scripts/rollup.config.js",
                 "platforms/gnome/scripts/check-shell-imports.js",
                 "platforms/gnome/scripts/gnome-releases.js",
-                "platforms/gnome/scripts/report-gnome-release.js",
+                "platforms/gnome/scripts/propose-gnome-release.js",
                 "platforms/gnome/packages/gnome-shell/src/shell-ambient.d.ts",
                 "platforms/gnome/packages/gnome-prefs/src/prefs-ambient.d.ts",
                 "platforms/gnome/e2e/tests/*.e2e.test.ts",
