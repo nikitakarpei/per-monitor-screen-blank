@@ -6,13 +6,26 @@ interface WindowObstructionPolicyConfig {
     getDisableWindowObstructionPolicy(): boolean;
 }
 
+/**
+ * Every `Meta.Window` property that `#hasTrackedMonitorWithObstructingWindow`
+ * reads. Keep the two in step: a property read there but not listed here
+ * leaves the policy stale until an unrelated signal fires.
+ * `Meta.Window` has no `maximized` property; `is_maximized()` combines the
+ * horizontal and vertical ones.
+ */
+const OBSTRUCTION_RELEVANT_WINDOW_PROPERTIES = [
+    'maximized-horizontally',
+    'maximized-vertically',
+    'minimized',
+] as const;
+
 export class GnomeWindowObstructionPolicy implements Disposable {
     readonly #logger: LoggerPort;
     readonly #eventBus: PlatformEventSubscriber;
     readonly #config: WindowObstructionPolicyConfig;
     readonly #trackedOverlays = new Map<string, number>();
     #unredirectDisabled = false;
-    #windowSignals: Map<Meta.Window, number> = new Map();
+    #windowSignals: Map<Meta.Window, number[]> = new Map();
     #displaySignalIds: number[] = [];
     #unsubscribeOverlayShown?: () => void;
     #unsubscribeOverlayHidden?: () => void;
@@ -78,10 +91,9 @@ export class GnomeWindowObstructionPolicy implements Disposable {
         }
         this.#displaySignalIds = [];
 
-        for (const [window, signalId] of this.#windowSignals) {
-            window.disconnect(signalId);
+        for (const window of this.#windowSignals.keys()) {
+            this.#disconnectWindow(window);
         }
-        this.#windowSignals.clear();
 
         if (this.#unredirectDisabled) {
             global.compositor.enable_unredirect();
@@ -105,17 +117,34 @@ export class GnomeWindowObstructionPolicy implements Disposable {
             return;
         }
 
-        const maximizedId = window.connect('notify::maximized', () => {
-            this.#updateUnredirectState();
-        });
+        const signalIds = OBSTRUCTION_RELEVANT_WINDOW_PROPERTIES.map(
+            (property) =>
+                window.connect(`notify::${property}`, () => {
+                    this.#updateUnredirectState();
+                }),
+        );
+        signalIds.push(
+            window.connect('unmanaged', () => {
+                this.#disconnectWindow(window);
+                this.#updateUnredirectState();
+            }),
+        );
 
-        const unmanagedId = window.connect('unmanaged', () => {
-            window.disconnect(maximizedId);
-            this.#windowSignals.delete(window);
-            this.#updateUnredirectState();
-        });
+        this.#windowSignals.set(window, signalIds);
+    }
 
-        this.#windowSignals.set(window, unmanagedId);
+    #disconnectWindow(window: Meta.Window): void {
+        const signalIds = this.#windowSignals.get(window);
+        if (signalIds === undefined) {
+            this.#logger.warn(
+                'Window obstruction policy has no signals to disconnect for a window',
+            );
+            return;
+        }
+        for (const signalId of signalIds) {
+            window.disconnect(signalId);
+        }
+        this.#windowSignals.delete(window);
     }
 
     #updateUnredirectState(): void {

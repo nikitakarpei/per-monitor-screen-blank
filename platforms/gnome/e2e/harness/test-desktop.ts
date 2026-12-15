@@ -22,8 +22,10 @@ export function middleOfMonitor(index: number): Point {
 }
 
 const WAIT = { timeout: 15_000, interval: 100 };
-// The Shell's own: the container has no GNOME display manager to lock with.
-const EXPECTED_NOTIFICATIONS = new Set(['Screen Lock disabled']);
+// The Shell's own. The container has no GNOME display manager to lock with,
+// and it announces a client window it did not launch itself as "ready" under
+// the client's interpreter name (see openWindow).
+const EXPECTED_NOTIFICATIONS = new Set(['Screen Lock disabled', 'gjs']);
 const PROBLEM =
     /JS ERROR|per-monitor-screen-blank.*\b(ERROR|WARN|CRITICAL)\b|\b(CRITICAL|WARNING)\b.*per-monitor-screen-blank/;
 
@@ -66,6 +68,43 @@ export class TestDesktop {
 
     async windowTitles(): Promise<string[]> {
         return (await this.probe('windowTitles()')) as string[];
+    }
+
+    /** Opens a client window and waits for it to show on the first monitor. */
+    async openWindow(title: string): Promise<void> {
+        await this.shell.exec(
+            'bash',
+            '-c',
+            'setsid gjs -m /container/client-window.js "$0" </dev/null >/dev/null 2>&1 &',
+            title,
+        );
+        await expect.poll(() => this.windowTitles(), WAIT).toContain(title);
+        expect(
+            await this.probe(`windowMonitor(${JSON.stringify(title)})`),
+        ).toBe(0);
+    }
+
+    async focusWindow(title: string): Promise<void> {
+        await this.probe(`focusWindow(${JSON.stringify(title)})`);
+    }
+
+    async maximizeWindow(title: string): Promise<void> {
+        await this.probe(`maximizeWindow(${JSON.stringify(title)})`);
+    }
+
+    async minimizeWindow(title: string): Promise<void> {
+        await this.probe(`minimizeWindow(${JSON.stringify(title)})`);
+    }
+
+    /** What the extension has told the compositor so far, oldest first. */
+    async unredirectionChanges(): Promise<string[]> {
+        const lines = await this.shell.logLines();
+        return lines.flatMap(
+            (line) =>
+                /(Disabling|Enabling) unredirection in compositor/
+                    .exec(line)
+                    ?.slice(1, 2) ?? [],
+        );
     }
 
     /** Waits until the screen matches, failing with the last mismatch. */

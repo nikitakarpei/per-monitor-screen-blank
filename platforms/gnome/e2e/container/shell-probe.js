@@ -6,6 +6,16 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const OVERLAY_CLASS = 'per-monitor-screen-blank-overlay';
 
+const findWindow = (title) => {
+    const actor = global
+        .get_window_actors()
+        .find((candidate) => candidate.metaWindow.title === title);
+    if (actor === undefined) {
+        throw new Error(`no window titled ${title}`);
+    }
+    return actor.metaWindow;
+};
+
 export function createProbe() {
     const pointer = global.stage.context
         .get_backend()
@@ -57,6 +67,13 @@ export function createProbe() {
                 .getSources()
                 .flatMap((source) => source.notifications)
                 .map((notification) => notification.title),
+        // Window state changes go through the same Meta.Window calls a user's
+        // gestures end in.
+        // A client started outside the session asks for attention until focused.
+        focusWindow: (title) => Main.activateWindow(findWindow(title)),
+        maximizeWindow: (title) => findWindow(title).maximize(),
+        minimizeWindow: (title) => findWindow(title).minimize(),
+        windowMonitor: (title) => findWindow(title).get_monitor(),
         windowTitles: () =>
             global
                 .get_window_actors()
