@@ -10,8 +10,11 @@ import {
     it,
 } from 'vitest';
 
-import { BlankingSession, middleOfMonitor } from './blanking-session';
-import { IDLE_SECONDS } from './headless-shell';
+import {
+    BlankingSession,
+    IDLE_SECONDS,
+    middleOfMonitor,
+} from '../harness/blanking-session';
 
 const left = middleOfMonitor(0);
 const right = middleOfMonitor(1);

@@ -7,7 +7,7 @@ interface ExtensionMetadata {
     readonly 'shell-version': readonly string[];
 }
 
-const platformRoot = path.resolve(import.meta.dirname, '..');
+const platformRoot = path.resolve(import.meta.dirname, '..', '..');
 
 const metadata = JSON.parse(
     readFileSync(path.join(platformRoot, 'assets/metadata.json'), 'utf8'),

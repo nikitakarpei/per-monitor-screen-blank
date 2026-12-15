@@ -3,6 +3,8 @@ import { expect } from 'vitest';
 import { extensionUuid, gnomeVersionUnderTest } from './extension-under-test';
 import { HeadlessShell, MONITOR_HEIGHT, MONITOR_WIDTH } from './headless-shell';
 
+export { IDLE_SECONDS } from './headless-shell';
+
 interface Screen {
     readonly monitorCount: number;
     readonly blankMonitors: readonly number[];
@@ -30,7 +32,7 @@ export class BlankingSession {
     static async start(): Promise<BlankingSession> {
         const shell = await HeadlessShell.start(gnomeVersionUnderTest());
         await shell.evaluate(
-            `import('file:///harness/shell-probe.js').then(module => {
+            `import('file:///container/shell-probe.js').then(module => {
                 globalThis.probe = module.createProbe();
                 globalThis.probe.hideOverview();
             })`,
@@ -96,7 +98,7 @@ export class BlankingSession {
         await this.shell.exec(
             'gjs',
             '-m',
-            '/harness/display-config.js',
+            '/container/display-config.js',
             ...connectors,
         );
     }

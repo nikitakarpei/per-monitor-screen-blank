@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { BlankingSession } from './blanking-session';
+import { BlankingSession } from '../harness/blanking-session';
 
 describe('preferences', () => {
     let session: BlankingSession;

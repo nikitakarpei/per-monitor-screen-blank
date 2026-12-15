@@ -333,7 +333,7 @@ export default tseslint.config(
         },
     },
     {
-        files: ['platforms/*/e2e/*.ts'],
+        files: ['platforms/*/e2e/**/*.ts'],
         plugins: { sonarjs, unicorn, '@typescript-eslint': tseslint.plugin },
         languageOptions: {
             parser: tseslint.parser,
@@ -352,6 +352,23 @@ export default tseslint.config(
             'unicorn/prevent-abbreviations': [
                 'error',
                 { checkFilenames: false },
+            ],
+        },
+    },
+    {
+        files: ['platforms/*/e2e/tests/*.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            regex: '^\\.(?!\\./harness/blanking-session$)',
+                            message:
+                                'Tests reach the Shell only through harness/blanking-session.',
+                        },
+                    ],
+                },
             ],
         },
     },

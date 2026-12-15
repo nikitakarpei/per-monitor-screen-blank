@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { afterAll, afterEach, beforeAll, describe, it } from 'vitest';
 
-import { BlankingSession, middleOfMonitor } from './blanking-session';
+import { BlankingSession, middleOfMonitor } from '../harness/blanking-session';
 
 const BOTH = ['Meta-0', 'Meta-1'];
 const left = middleOfMonitor(0);

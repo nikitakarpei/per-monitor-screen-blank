@@ -14,7 +14,7 @@ export const MONITOR_WIDTH = 1280;
 export const MONITOR_HEIGHT = 720;
 
 const BOOT_TIMEOUT_MS = 60_000;
-const containerDirectory = path.join(import.meta.dirname, 'container');
+const containerDirectory = path.join(import.meta.dirname, '..', 'container');
 const run = promisify(execFile);
 
 async function podman(...parameters: string[]): Promise<string> {
@@ -41,7 +41,7 @@ export class HeadlessShell {
             '--detach',
             '--replace',
             `--name=${container}`,
-            `--volume=${containerDirectory}:/harness:ro`,
+            `--volume=${containerDirectory}:/container:ro`,
             `--volume=${builtExtensionDirectory}:/ext:ro`,
             `--env=UUID=${extensionUuid}`,
             `--env=SCHEMA=${settingsSchema}`,
@@ -51,7 +51,7 @@ export class HeadlessShell {
             'dbus-run-session',
             '--',
             'bash',
-            '/harness/session.sh',
+            '/container/session.sh',
         );
         const shell = new HeadlessShell(container);
         await shell.waitForStartup(gnomeVersion);
@@ -78,7 +78,7 @@ export class HeadlessShell {
         const output = await this.exec(
             'gjs',
             '-m',
-            '/harness/shell-eval.js',
+            '/container/shell-eval.js',
             code,
         );
         const result = output.trim();
