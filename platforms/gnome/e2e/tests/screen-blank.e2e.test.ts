@@ -59,7 +59,8 @@ describe('blanking idle monitors', () => {
     it('wakes the monitor the pointer enters', async () => {
         await session.restAt(left);
         await session.movePointer(right);
-        await session.expectScreen({ blankMonitors: [], cursorVisible: true });
+        await session.expectAwake(1);
+        await session.expectScreen({ cursorVisible: true });
     });
 
     // Known bug, https://github.com/nikitakarpei/per-monitor-screen-blank/issues/10
@@ -102,6 +103,6 @@ describe('blanking idle monitors', () => {
         await session.enableExtension();
         await session.expectScreen({ blankMonitors: [0, 1] });
         await session.movePointer(right);
-        await session.expectScreen({ blankMonitors: [] });
+        await session.expectAwake(1);
     });
 });

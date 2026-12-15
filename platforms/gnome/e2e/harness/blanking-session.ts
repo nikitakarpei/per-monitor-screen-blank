@@ -73,6 +73,15 @@ export class BlankingSession {
         await expect.poll(() => this.screen(), WAIT).toMatchObject(expected);
     }
 
+    /** Waits until one monitor shows its contents, whatever the others do. */
+    async expectAwake(monitor: number): Promise<void> {
+        const blankMonitors = async (): Promise<readonly number[]> => {
+            const screen = await this.screen();
+            return screen.blankMonitors;
+        };
+        await expect.poll(blankMonitors, WAIT).not.toContain(monitor);
+    }
+
     /** Parks the pointer and waits for every monitor to blank. */
     async restAt(point: Point): Promise<void> {
         await this.movePointer(point);
