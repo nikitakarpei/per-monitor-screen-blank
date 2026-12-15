@@ -42,5 +42,8 @@ jobs:
       - name: EGO lint GNOME extension
         run: sh platforms/gnome/scripts/ego-lint.sh
 
+      - name: Check GNOME Shell imports
+        run: npm run check:shell-imports
+
       - name: Test
         run: npm run test -- --run

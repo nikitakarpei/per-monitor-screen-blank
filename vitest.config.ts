@@ -28,6 +28,7 @@ export default defineConfig({
         include: [
             'core/packages/*/src/**/*.test.ts',
             'platforms/*/packages/*/src/**/*.test.ts',
+            'platforms/*/scripts/**/*.test.js',
         ],
         passWithNoTests: true,
     },
