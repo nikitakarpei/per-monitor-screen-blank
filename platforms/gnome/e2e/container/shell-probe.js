@@ -6,6 +6,16 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const OVERLAY_CLASS = 'per-monitor-screen-blank-overlay';
 
+const findWindow = (title) => {
+    const actor = global
+        .get_window_actors()
+        .find((candidate) => candidate.metaWindow.title === title);
+    if (actor === undefined) {
+        throw new Error(`no window titled ${title}`);
+    }
+    return actor.metaWindow;
+};
+
 export function createProbe() {
     const pointer = global.stage.context
         .get_backend()
@@ -13,10 +23,20 @@ export function createProbe() {
         .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     let jitterSourceId = null;
 
+    const unredirectCalls = [];
+    for (const method of ['disable_unredirect', 'enable_unredirect']) {
+        const original = global.compositor[method].bind(global.compositor);
+        global.compositor[method] = () => {
+            unredirectCalls.push(method);
+            original();
+        };
+    }
+
     const movePointerBy = (dx, dy) =>
         pointer.notify_relative_motion(GLib.get_monotonic_time(), dx, dy);
 
     return {
+        unredirectCalls: () => unredirectCalls,
         hideOverview: () => Main.overview.hide(),
         movePointer: (x, y) =>
             pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y),
@@ -57,6 +77,9 @@ export function createProbe() {
                 .getSources()
                 .flatMap((source) => source.notifications)
                 .map((notification) => notification.title),
+        maximizeWindow: (title) => findWindow(title).maximize(),
+        minimizeWindow: (title) => findWindow(title).minimize(),
+        windowMonitor: (title) => findWindow(title).get_monitor(),
         windowTitles: () =>
             global
                 .get_window_actors()

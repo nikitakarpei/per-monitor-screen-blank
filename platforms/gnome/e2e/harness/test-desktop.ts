@@ -22,8 +22,9 @@ export function middleOfMonitor(index: number): Point {
 }
 
 const WAIT = { timeout: 15_000, interval: 100 };
-// The Shell's own: the container has no GNOME display manager to lock with.
-const EXPECTED_NOTIFICATIONS = new Set(['Screen Lock disabled']);
+// The Shell raises these itself: the container has no display manager to lock
+// with, and "gjs" is its "ready" notice for the openWindow client.
+const EXPECTED_NOTIFICATIONS = new Set(['Screen Lock disabled', 'gjs']);
 const PROBLEM =
     /JS ERROR|per-monitor-screen-blank.*\b(ERROR|WARN|CRITICAL)\b|\b(CRITICAL|WARNING)\b.*per-monitor-screen-blank/;
 
@@ -66,6 +67,31 @@ export class TestDesktop {
 
     async windowTitles(): Promise<string[]> {
         return (await this.probe('windowTitles()')) as string[];
+    }
+
+    async openWindow(title: string): Promise<void> {
+        await this.shell.exec(
+            'bash',
+            '-c',
+            'setsid gjs -m /container/client-window.js "$0" </dev/null >/dev/null 2>&1 &',
+            title,
+        );
+        await expect.poll(() => this.windowTitles(), WAIT).toContain(title);
+        expect(
+            await this.probe(`windowMonitor(${JSON.stringify(title)})`),
+        ).toBe(0);
+    }
+
+    async maximizeWindow(title: string): Promise<void> {
+        await this.probe(`maximizeWindow(${JSON.stringify(title)})`);
+    }
+
+    async minimizeWindow(title: string): Promise<void> {
+        await this.probe(`minimizeWindow(${JSON.stringify(title)})`);
+    }
+
+    async unredirectCalls(): Promise<string[]> {
+        return (await this.probe('unredirectCalls()')) as string[];
     }
 
     /** Waits until the screen matches, failing with the last mismatch. */

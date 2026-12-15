@@ -12,7 +12,7 @@ export class GnomeWindowObstructionPolicy implements Disposable {
     readonly #config: WindowObstructionPolicyConfig;
     readonly #trackedOverlays = new Map<string, number>();
     #unredirectDisabled = false;
-    #windowSignals: Map<Meta.Window, number> = new Map();
+    #windowSignals: Map<Meta.Window, number[]> = new Map();
     #displaySignalIds: number[] = [];
     #unsubscribeOverlayShown?: () => void;
     #unsubscribeOverlayHidden?: () => void;
@@ -78,10 +78,9 @@ export class GnomeWindowObstructionPolicy implements Disposable {
         }
         this.#displaySignalIds = [];
 
-        for (const [window, signalId] of this.#windowSignals) {
-            window.disconnect(signalId);
+        for (const window of this.#windowSignals.keys()) {
+            this.#disconnectWindow(window);
         }
-        this.#windowSignals.clear();
 
         if (this.#unredirectDisabled) {
             global.compositor.enable_unredirect();
@@ -105,17 +104,32 @@ export class GnomeWindowObstructionPolicy implements Disposable {
             return;
         }
 
-        const maximizedId = window.connect('notify::maximized', () => {
-            this.#updateUnredirectState();
-        });
+        // Any window property can change the answer, so re-check on all of them.
+        const signalIds = [
+            window.connect('notify', () => {
+                this.#updateUnredirectState();
+            }),
+            window.connect('unmanaged', () => {
+                this.#disconnectWindow(window);
+                this.#updateUnredirectState();
+            }),
+        ];
 
-        const unmanagedId = window.connect('unmanaged', () => {
-            window.disconnect(maximizedId);
-            this.#windowSignals.delete(window);
-            this.#updateUnredirectState();
-        });
+        this.#windowSignals.set(window, signalIds);
+    }
 
-        this.#windowSignals.set(window, unmanagedId);
+    #disconnectWindow(window: Meta.Window): void {
+        const signalIds = this.#windowSignals.get(window);
+        if (signalIds === undefined) {
+            this.#logger.warn(
+                'Window obstruction policy has no signals to disconnect for a window',
+            );
+            return;
+        }
+        for (const signalId of signalIds) {
+            window.disconnect(signalId);
+        }
+        this.#windowSignals.delete(window);
     }
 
     #updateUnredirectState(): void {
