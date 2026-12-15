@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 import { extensionUuid, gnomeVersionUnderTest } from './extension-under-test';
 import { HeadlessShell, MONITOR_HEIGHT, MONITOR_WIDTH } from './headless-shell';
 
-export { IDLE_SECONDS } from './headless-shell';
+export { IDLE_SECONDS, MONITOR_WIDTH } from './headless-shell';
 
 interface Screen {
     readonly monitorCount: number;
@@ -127,6 +127,16 @@ export class TestDesktop {
 
     async openPreferences(): Promise<void> {
         await this.shell.exec('gnome-extensions', 'prefs', extensionUuid);
+    }
+
+    async setGeneralSetting(key: string, value: string): Promise<void> {
+        await this.shell.exec(
+            'bash',
+            '-c',
+            'gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/$UUID/schemas" set "$SCHEMA" "$0" "$1"',
+            key,
+            value,
+        );
     }
 
     async layOutMonitors(...connectors: string[]): Promise<void> {

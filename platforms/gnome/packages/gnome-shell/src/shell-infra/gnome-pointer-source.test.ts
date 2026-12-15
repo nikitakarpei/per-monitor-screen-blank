@@ -119,11 +119,10 @@ describe('GnomePointerSource', () => {
         expect(sources.size).toBe(0);
     });
 
-    it('reports the departed monitor before the change and the entered one', () => {
+    it('reports the change, then movement on the entered monitor only', () => {
         moveTo(2000, 1);
 
         expect(emittedEvents()).toEqual([
-            movedOn('left'),
             {
                 type: 'pointer-monitor-changed',
                 payload: { monitorId: 'right', previousMonitorId: 'left' },

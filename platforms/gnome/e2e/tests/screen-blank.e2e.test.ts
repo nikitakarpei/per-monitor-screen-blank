@@ -13,6 +13,7 @@ import {
 import {
     TestDesktop,
     IDLE_SECONDS,
+    MONITOR_WIDTH,
     middleOfMonitor,
 } from '../harness/test-desktop';
 
@@ -63,14 +64,39 @@ describe('blanking idle monitors', () => {
         await desktop.expectScreen({ cursorVisible: true });
     });
 
-    // Known bug, https://github.com/nikitakarpei/per-monitor-screen-blank/issues/10
-    // Vitest reports this once it starts passing: then make it a plain `it`.
-    it.fails('keeps the monitor the pointer leaves blank', async () => {
+    it('keeps the monitor the pointer leaves blank', async () => {
         await desktop.restAt(left);
         await desktop.movePointer(right);
         await desktop.expectScreen({ cursorVisible: true });
         const { blankMonitors } = await desktop.screen();
         expect(blankMonitors).toEqual([0]);
+    });
+
+    it('keeps the monitor blank when the pointer crosses the shared edge', async () => {
+        await desktop.restAt({ x: MONITOR_WIDTH - 1, y: left.y });
+        await desktop.movePointerBy(5, 0);
+        await desktop.expectScreen({ cursorVisible: true });
+        const { blankMonitors } = await desktop.screen();
+        expect(blankMonitors).toEqual([0]);
+    });
+
+    it('lets the monitor the pointer leaves blank again when its timer is off under the pointer', async () => {
+        await desktop.setGeneralSetting(
+            'disable-auto-timer-on-pointer-monitor',
+            'true',
+        );
+        try {
+            await desktop.movePointer(left);
+            await desktop.expectScreen({ blankMonitors: [1] });
+            await desktop.movePointer(right);
+            await desktop.expectAwake(1);
+            await desktop.expectScreen({ blankMonitors: [0] });
+        } finally {
+            await desktop.setGeneralSetting(
+                'disable-auto-timer-on-pointer-monitor',
+                'false',
+            );
+        }
     });
 
     it('stays awake while the pointer keeps moving', async () => {

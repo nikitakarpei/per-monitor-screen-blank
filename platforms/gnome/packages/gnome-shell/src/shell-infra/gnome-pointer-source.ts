@@ -109,13 +109,6 @@ export class GnomePointerSource implements PointerSource, Disposable {
             }
 
             this.#emitter.emit({
-                type: 'pointer-position-changed',
-                payload: {
-                    monitorId: previousMonitorId,
-                },
-            });
-
-            this.#emitter.emit({
                 type: 'pointer-monitor-changed',
                 payload: {
                     monitorId,
