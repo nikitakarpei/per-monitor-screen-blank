@@ -35,7 +35,7 @@ describe('GnomePointerSource', () => {
     const emit = vi.fn();
     const info = vi.fn();
     const warn = vi.fn();
-    const disconnect = vi.fn();
+    const disconnectObject = vi.fn();
     let onPositionInvalidated: () => void;
     let pointer: { x: number; y: number; monitor: number };
     let monitorIds: string[];
@@ -58,11 +58,10 @@ describe('GnomePointerSource', () => {
             display: { get_current_monitor: () => pointer.monitor },
             backend: {
                 get_cursor_tracker: () => ({
-                    connect: (_signal: string, handler: () => void) => {
+                    connectObject: (_signal: string, handler: () => void) => {
                         onPositionInvalidated = handler;
-                        return 7;
                     },
-                    disconnect,
+                    disconnectObject,
                 }),
             },
         });
@@ -112,11 +111,11 @@ describe('GnomePointerSource', () => {
         ]);
     });
 
-    it('stays silent when the position is unchanged', () => {
+    it('counts motion that leaves the cursor in place, as at a screen edge', () => {
         onPositionInvalidated();
         runDueSources();
 
-        expect(emit).not.toHaveBeenCalled();
+        expect(emittedEvents()).toEqual([movedOn('left')]);
     });
 
     it('skips without warning the user when the departed monitor is gone', () => {
@@ -138,7 +137,7 @@ describe('GnomePointerSource', () => {
         moveTo(5, 0);
         pointerSource.dispose();
 
-        expect(disconnect).toHaveBeenCalledWith(7);
+        expect(disconnectObject).toHaveBeenCalledWith(pointerSource);
         expect(sources.size).toBe(0);
     });
 });

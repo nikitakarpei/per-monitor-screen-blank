@@ -11,20 +11,13 @@ import type { PointerPosition } from '@pmsb/domain';
 
 const SAMPLE_INTERVAL_MS = 100;
 
-interface PointerSample {
-    x: number;
-    y: number;
-    monitorIndex: number;
-}
-
 export class GnomePointerSource implements PointerSource, Disposable {
     readonly #cursorTracker: Meta.CursorTracker;
     readonly #indexResolver: GnomeMonitorIndex;
     readonly #emitter: PlatformEventEmitter;
     readonly #logger: LoggerPort;
-    #positionSignalId?: number;
     #sampleSourceId?: number;
-    #lastSample: PointerSample;
+    #lastMonitorIndex: number;
 
     constructor(
         logger: LoggerPort,
@@ -35,19 +28,17 @@ export class GnomePointerSource implements PointerSource, Disposable {
         this.#logger = logger;
         this.#indexResolver = indexResolver;
         this.#cursorTracker = global.backend.get_cursor_tracker();
-        this.#lastSample = this.#readSample();
+        this.#lastMonitorIndex = global.display.get_current_monitor();
 
-        this.#positionSignalId = this.#cursorTracker.connect(
+        this.#cursorTracker.connectObject(
             'position-invalidated',
             () => this.#scheduleSample(),
+            this,
         );
     }
 
     dispose(): void {
-        if (this.#positionSignalId !== undefined) {
-            this.#cursorTracker.disconnect(this.#positionSignalId);
-            this.#positionSignalId = undefined;
-        }
+        this.#cursorTracker.disconnectObject(this);
         if (this.#sampleSourceId !== undefined) {
             void GLib.Source.remove(this.#sampleSourceId);
             this.#sampleSourceId = undefined;
@@ -55,17 +46,12 @@ export class GnomePointerSource implements PointerSource, Disposable {
     }
 
     getPointerPosition(): PointerPosition {
-        const { x, y, monitorIndex } = this.#readSample();
-        const monitorId = this.#indexResolver.getMonitorIdByIndex(monitorIndex);
+        const [x, y] = global.get_pointer();
+        const monitorId = this.#indexResolver.getMonitorIdByIndex(
+            global.display.get_current_monitor(),
+        );
 
         return { x, y, monitorId };
-    }
-
-    #readSample(): PointerSample {
-        const [x, y] = global.get_pointer();
-        const monitorIndex = global.display.get_current_monitor();
-
-        return { x, y, monitorIndex };
     }
 
     /** Coalesces the per-motion-event signal into one sample per interval. */
@@ -93,28 +79,16 @@ export class GnomePointerSource implements PointerSource, Disposable {
     }
 
     #publishMovement(): void {
-        const previous = this.#lastSample;
-        const current = this.#readSample();
-        const monitorChanged = previous.monitorIndex !== current.monitorIndex;
+        const previousMonitorIndex = this.#lastMonitorIndex;
+        const monitorIndex = global.display.get_current_monitor();
+        this.#lastMonitorIndex = monitorIndex;
 
-        if (
-            !monitorChanged &&
-            previous.x === current.x &&
-            previous.y === current.y
-        ) {
-            return;
-        }
+        const monitorId = this.#indexResolver.getMonitorIdByIndex(monitorIndex);
 
-        this.#lastSample = current;
-
-        const monitorId = this.#indexResolver.getMonitorIdByIndex(
-            current.monitorIndex,
-        );
-
-        if (monitorChanged) {
+        if (monitorIndex !== previousMonitorIndex) {
             const previousMonitorId =
                 this.#indexResolver.tryGetMonitorIdByIndex(
-                    previous.monitorIndex,
+                    previousMonitorIndex,
                 );
             if (previousMonitorId === undefined) {
                 // Not a warning: unplugging is normal, and warnings notify the user.
