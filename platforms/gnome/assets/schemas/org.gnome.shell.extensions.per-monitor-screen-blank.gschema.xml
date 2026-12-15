@@ -78,21 +78,4 @@
       <description>JSON array of known monitor identities and their display labels, persisted by the extension for the prefs process. Format: [{"monitorId":"...","label":"..."}]</description>
     </key>
   </schema>
-
-  <!-- Relocatable schema for individual profiles -->
-  <schema
-    id="org.gnome.shell.extensions.per-monitor-screen-blank.profile"
-    gettext-domain="per-monitor-screen-blank"
-  >
-    <key name="name" type="s">
-      <default>''</default>
-      <summary>Profile name</summary>
-      <description>Display name for this profile.</description>
-    </key>
-    <key name="monitor-modes" type="s">
-      <default>'{}'</default>
-      <summary>Monitor modes configuration</summary>
-      <description>JSON object mapping monitor IDs to their configured modes (auto, keep-awake, disabled, manual-black).</description>
-    </key>
-  </schema>
 </schemalist>

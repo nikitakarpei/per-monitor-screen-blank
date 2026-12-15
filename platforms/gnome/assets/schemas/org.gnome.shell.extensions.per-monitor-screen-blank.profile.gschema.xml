@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <!-- No `path` on purpose: relocatable, so each profile is opened at its own
+       path (.../profiles/<id>/). A fixed path would make profiles share settings. -->
+  <schema
+    id="org.gnome.shell.extensions.per-monitor-screen-blank.profile"
+    gettext-domain="per-monitor-screen-blank"
+  >
+    <key name="name" type="s">
+      <default>''</default>
+      <summary>Profile name</summary>
+      <description>Display name for this profile.</description>
+    </key>
+    <key name="monitor-modes" type="s">
+      <default>'{}'</default>
+      <summary>Monitor modes configuration</summary>
+      <description>JSON object mapping monitor IDs to their configured modes (auto, keep-awake, disabled, manual-black).</description>
+    </key>
+  </schema>
+</schemalist>
