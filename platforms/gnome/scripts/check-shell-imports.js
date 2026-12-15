@@ -4,7 +4,7 @@
 //
 // Catches removed or moved modules only, not removed members or signals.
 
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,17 +13,23 @@ import ts from 'typescript';
 const GNOME_PLATFORM_ROOT = path.resolve(import.meta.dirname, '..');
 const UPSTREAM = 'https://raw.githubusercontent.com/GNOME/gnome-shell';
 
-// The Shell process and the preferences process load from separate bundles.
-const RESOURCE_LISTS = [
-    'js/js-resources.gresource.xml',
-    'js/dbusServices/org.gnome.Shell.Extensions.src.gresource.xml',
+// The extension runs in two processes, and each can load only its own modules.
+const SIDES = [
+    {
+        entry: 'extension.js',
+        resourceList: 'js/js-resources.gresource.xml',
+    },
+    {
+        entry: 'prefs.js',
+        resourceList:
+            'js/dbusServices/org.gnome.Shell.Extensions.src.gresource.xml',
+    },
 ];
 
-export function resourceImportsOf(source) {
+export function importsOf(source) {
     return ts
         .preProcessFile(source, true, true)
-        .importedFiles.map(({ fileName }) => fileName)
-        .filter((fileName) => fileName.startsWith('resource://'));
+        .importedFiles.map(({ fileName }) => fileName);
 }
 
 export function resourcesListedIn(gresourceXml) {
@@ -41,41 +47,73 @@ export function resourcesListedIn(gresourceXml) {
     );
 }
 
-async function importsOfBuiltExtension(extensionDirectory) {
-    const entries = await readdir(extensionDirectory, { recursive: true });
+// Maps each resource:// import that one process loads to the files importing it.
+export async function resourceImportsReachableFrom(entry, readModule) {
     const importers = new Map();
-    for (const file of entries.filter((entry) => entry.endsWith('.js'))) {
-        const source = await readFile(
-            path.join(extensionDirectory, file),
-            'utf8',
-        );
-        for (const resource of resourceImportsOf(source)) {
-            importers.set(resource, [...(importers.get(resource) ?? []), file]);
+    const reached = new Set([entry]);
+    // A Set also visits the items added while it is being iterated.
+    for (const file of reached) {
+        for (const imported of importsOf(await readModule(file))) {
+            if (imported.startsWith('resource://')) {
+                importers.set(imported, [
+                    ...(importers.get(imported) ?? []),
+                    file,
+                ]);
+            } else if (imported.startsWith('.')) {
+                reached.add(
+                    path.posix.join(path.posix.dirname(file), imported),
+                );
+            }
         }
     }
     // Finding nothing means the check is broken, not that the build is fine.
     if (importers.size === 0) {
-        throw new Error(`no resource:// imports in ${extensionDirectory}`);
+        throw new Error(`no resource:// imports reachable from ${entry}`);
     }
     return importers;
 }
 
-async function resourcesShippedAt(ref) {
-    const lists = await Promise.all(
-        RESOURCE_LISTS.map(async (list) => {
-            const url = `${UPSTREAM}/${ref}/${list}`;
-            const response = await fetch(url);
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status} for ${url}`);
-            }
-            const resources = resourcesListedIn(await response.text());
-            if (resources.length === 0) {
-                throw new Error(`no resources parsed from ${url}`);
-            }
-            return resources;
+export async function checkImports(readModule, listResources) {
+    return Promise.all(
+        SIDES.map(async ({ entry, resourceList }) => {
+            const importers = await resourceImportsReachableFrom(
+                entry,
+                readModule,
+            );
+            const shipped = new Set(await listResources(resourceList));
+            return {
+                entry,
+                checked: importers.size,
+                missing: [...importers].filter(
+                    ([resource]) => !shipped.has(resource),
+                ),
+            };
         }),
     );
-    return new Set(lists.flat());
+}
+
+export function refsToCheck(requestedRefs, declaredVersions) {
+    const refs =
+        requestedRefs.length > 0
+            ? requestedRefs
+            : declaredVersions.map((version) => `gnome-${version}`);
+    if (refs.length === 0) {
+        throw new Error('metadata.json declares no shell-version to check');
+    }
+    return refs;
+}
+
+async function fetchResourceList(ref, resourceList) {
+    const url = `${UPSTREAM}/${ref}/${resourceList}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+    const resources = resourcesListedIn(await response.text());
+    if (resources.length === 0) {
+        throw new Error(`no resources parsed from ${url}`);
+    }
+    return resources;
 }
 
 async function main(requestedRefs) {
@@ -85,27 +123,29 @@ async function main(requestedRefs) {
             'utf8',
         ),
     );
-    const refs =
-        requestedRefs.length > 0
-            ? requestedRefs
-            : metadata['shell-version'].map((version) => `gnome-${version}`);
-    const importers = await importsOfBuiltExtension(
-        path.join(GNOME_PLATFORM_ROOT, 'dist', metadata.uuid),
+    const refs = refsToCheck(requestedRefs, metadata['shell-version']);
+    const extensionDirectory = path.join(
+        GNOME_PLATFORM_ROOT,
+        'dist',
+        metadata.uuid,
     );
+    const readModule = (file) =>
+        readFile(path.join(extensionDirectory, file), 'utf8');
 
     for (const ref of refs) {
-        const shipped = await resourcesShippedAt(ref);
-        const missing = [...importers.keys()].filter(
-            (resource) => !shipped.has(resource),
+        const results = await checkImports(readModule, (resourceList) =>
+            fetchResourceList(ref, resourceList),
         );
-        console.log(
-            `${ref}: ${importers.size} imports checked, ${missing.length} missing`,
-        );
-        for (const resource of missing) {
+        for (const { entry, checked, missing } of results) {
             console.log(
-                `  ${resource} (imported by ${importers.get(resource).join(', ')})`,
+                `${ref} ${entry}: ${checked} imports checked, ${missing.length} missing`,
             );
-            process.exitCode = 1;
+            for (const [resource, importers] of missing) {
+                console.log(
+                    `  ${resource} (imported by ${importers.join(', ')})`,
+                );
+                process.exitCode = 1;
+            }
         }
     }
 }
