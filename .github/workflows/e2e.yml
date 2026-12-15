@@ -1,0 +1,51 @@
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      gnome: ${{ steps.declared.outputs.gnome }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Read the declared GNOME Shell versions
+        id: declared
+        run: echo "gnome=$(jq -c '."shell-version"' platforms/gnome/assets/metadata.json)" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        gnome: ${{ fromJSON(needs.versions.outputs.gnome) }}
+    name: GNOME ${{ matrix.gnome }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run end-to-end tests
+        run: npm run test:e2e
+        env:
+          GNOME_VERSION: ${{ matrix.gnome }}

@@ -332,5 +332,45 @@ export default tseslint.config(
             ],
         },
     },
+    {
+        files: ['platforms/*/e2e/**/*.ts'],
+        plugins: { sonarjs, unicorn, '@typescript-eslint': tseslint.plugin },
+        languageOptions: {
+            parser: tseslint.parser,
+            parserOptions: {
+                project: './platforms/gnome/e2e/tsconfig.json',
+                tsconfigRootDir: import.meta.dirname,
+            },
+        },
+        rules: {
+            ...sharedRules,
+            ...tseslint.configs.strictTypeChecked.rules,
+            // The base rule misreads TypeScript parameter properties.
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': 'error',
+            // "e2e" in a file name is not an abbreviation to spell out.
+            'unicorn/prevent-abbreviations': [
+                'error',
+                { checkFilenames: false },
+            ],
+        },
+    },
+    {
+        files: ['platforms/*/e2e/tests/*.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            regex: '^\\.(?!\\./harness/test-desktop$)',
+                            message:
+                                'Tests reach the Shell only through harness/test-desktop.',
+                        },
+                    ],
+                },
+            ],
+        },
+    },
     eslintConfigPrettier,
 );

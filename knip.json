@@ -5,11 +5,14 @@
                 "platforms/gnome/scripts/rollup.config.js",
                 "platforms/gnome/scripts/check-shell-imports.js",
                 "platforms/gnome/packages/gnome-shell/src/shell-ambient.d.ts",
-                "platforms/gnome/packages/gnome-prefs/src/prefs-ambient.d.ts"
+                "platforms/gnome/packages/gnome-prefs/src/prefs-ambient.d.ts",
+                "platforms/gnome/e2e/tests/*.e2e.test.ts",
+                "platforms/gnome/e2e/vitest.config.ts"
             ],
             "project": [
                 "core/packages/*/src/**/*.ts",
                 "platforms/*/packages/*/src/**/*.ts",
+                "platforms/gnome/e2e/**/*.ts",
                 "platforms/gnome/scripts/rollup.config.js",
                 "platforms/gnome/scripts/check-shell-imports*.js"
             ]
