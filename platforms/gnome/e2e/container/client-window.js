@@ -1,5 +1,3 @@
-// A minimal Wayland client: one window with the given title, kept open until
-// the container goes away.
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 import System from 'system';

@@ -40,7 +40,6 @@ class FakeWindow {
 
 type PlatformEventHandler = (event: never) => void;
 
-/** Records the handlers the policy registers so tests can fire them by name. */
 class FakeEventBus {
     readonly handlers = new Map<string, PlatformEventHandler>();
 

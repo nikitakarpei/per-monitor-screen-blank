@@ -6,13 +6,8 @@ interface WindowObstructionPolicyConfig {
     getDisableWindowObstructionPolicy(): boolean;
 }
 
-/**
- * Every `Meta.Window` property that `#hasTrackedMonitorWithObstructingWindow`
- * reads. Keep the two in step: a property read there but not listed here
- * leaves the policy stale until an unrelated signal fires.
- * `Meta.Window` has no `maximized` property; `is_maximized()` combines the
- * horizontal and vertical ones.
- */
+// Keep in step with what #hasTrackedMonitorWithObstructingWindow reads.
+// Meta.Window has no `maximized` property; is_maximized() needs both below.
 const OBSTRUCTION_RELEVANT_WINDOW_PROPERTIES = [
     'maximized-horizontally',
     'maximized-vertically',

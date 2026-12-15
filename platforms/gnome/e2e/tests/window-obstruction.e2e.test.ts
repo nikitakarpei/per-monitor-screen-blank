@@ -24,19 +24,24 @@ describe('windows obstructing a blank monitor', () => {
         await desktop.openWindow(WINDOW_TITLE);
         await desktop.focusWindow(WINDOW_TITLE);
 
-        // Let the new window finish mapping, so that nothing but the
-        // maximize itself can make the policy re-evaluate.
+        // Without this wait, the mapping re-evaluates the policy by accident.
         await delay(3000);
-        expect(await desktop.unredirectionChanges()).toEqual([]);
+        // The Shell makes unredirection calls too, so compare only new ones.
+        const callsBefore = await desktop.unredirectCalls();
+        const callsSince = async (): Promise<string[]> => {
+            const calls = await desktop.unredirectCalls();
+            return calls.slice(callsBefore.length);
+        };
+
         await desktop.maximizeWindow(WINDOW_TITLE);
         await expect
-            .poll(() => desktop.unredirectionChanges(), { timeout: 15_000 })
-            .toEqual(['Disabling']);
+            .poll(callsSince, { timeout: 15_000 })
+            .toEqual(['disable_unredirect']);
 
         await desktop.minimizeWindow(WINDOW_TITLE);
         await expect
-            .poll(() => desktop.unredirectionChanges(), { timeout: 15_000 })
-            .toEqual(['Disabling', 'Enabling']);
+            .poll(callsSince, { timeout: 15_000 })
+            .toEqual(['disable_unredirect', 'enable_unredirect']);
         await desktop.expectNoProblems();
     });
 });

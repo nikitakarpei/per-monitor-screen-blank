@@ -23,10 +23,21 @@ export function createProbe() {
         .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     let jitterSourceId = null;
 
+    // Tests check these calls, not the extension's log text.
+    const unredirectCalls = [];
+    for (const method of ['disable_unredirect', 'enable_unredirect']) {
+        const original = global.compositor[method].bind(global.compositor);
+        global.compositor[method] = () => {
+            unredirectCalls.push(method);
+            original();
+        };
+    }
+
     const movePointerBy = (dx, dy) =>
         pointer.notify_relative_motion(GLib.get_monotonic_time(), dx, dy);
 
     return {
+        unredirectCalls: () => unredirectCalls,
         hideOverview: () => Main.overview.hide(),
         movePointer: (x, y) =>
             pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y),
@@ -67,9 +78,7 @@ export function createProbe() {
                 .getSources()
                 .flatMap((source) => source.notifications)
                 .map((notification) => notification.title),
-        // Window state changes go through the same Meta.Window calls a user's
-        // gestures end in.
-        // A client started outside the session asks for attention until focused.
+        // A client we did not launch asks for attention until focused.
         focusWindow: (title) => Main.activateWindow(findWindow(title)),
         maximizeWindow: (title) => findWindow(title).maximize(),
         minimizeWindow: (title) => findWindow(title).minimize(),
