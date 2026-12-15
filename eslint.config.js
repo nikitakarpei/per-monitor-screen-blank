@@ -363,9 +363,9 @@ export default tseslint.config(
                 {
                     patterns: [
                         {
-                            regex: '^\\.(?!\\./harness/blanking-session$)',
+                            regex: '^\\.(?!\\./harness/test-desktop$)',
                             message:
-                                'Tests reach the Shell only through harness/blanking-session.',
+                                'Tests reach the Shell only through harness/test-desktop.',
                         },
                     ],
                 },

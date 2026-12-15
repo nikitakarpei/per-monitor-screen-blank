@@ -1,22 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { BlankingSession } from '../harness/blanking-session';
+import { TestDesktop } from '../harness/test-desktop';
 
 describe('preferences', () => {
-    let session: BlankingSession;
+    let desktop: TestDesktop;
 
     beforeAll(async () => {
-        session = await BlankingSession.start();
+        desktop = await TestDesktop.start();
     });
     afterAll(async () => {
-        await session.stop();
+        await desktop.stop();
     });
 
     it('opens without errors', async () => {
-        await session.openPreferences();
+        await desktop.openPreferences();
         await expect
-            .poll(() => session.windowTitles(), { timeout: 30_000 })
+            .poll(() => desktop.windowTitles(), { timeout: 30_000 })
             .toContain('Per-Monitor Screen Blank');
-        await session.expectNoProblems();
+        await desktop.expectNoProblems();
     });
 });

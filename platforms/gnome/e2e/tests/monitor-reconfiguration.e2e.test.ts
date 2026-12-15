@@ -2,32 +2,32 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { afterAll, afterEach, beforeAll, describe, it } from 'vitest';
 
-import { BlankingSession, middleOfMonitor } from '../harness/blanking-session';
+import { TestDesktop, middleOfMonitor } from '../harness/test-desktop';
 
 const BOTH = ['Meta-0', 'Meta-1'];
 const left = middleOfMonitor(0);
 const right = middleOfMonitor(1);
 
 describe('monitor reconfiguration', () => {
-    let session: BlankingSession;
+    let desktop: TestDesktop;
 
     beforeAll(async () => {
-        session = await BlankingSession.start();
+        desktop = await TestDesktop.start();
     });
     afterAll(async () => {
-        await session.stop();
+        await desktop.stop();
     });
     afterEach(async () => {
-        await session.expectNoProblems();
+        await desktop.expectNoProblems();
     });
 
     it('survives unplugging the monitor under the pointer', async () => {
-        await session.restAt(right);
-        await session.layOutMonitors('Meta-0');
-        await session.expectScreen({ monitorCount: 1, blankMonitors: [0] });
-        await session.movePointer(left);
-        await session.expectScreen({ blankMonitors: [] });
-        await session.layOutMonitors(...BOTH);
+        await desktop.restAt(right);
+        await desktop.layOutMonitors('Meta-0');
+        await desktop.expectScreen({ monitorCount: 1, blankMonitors: [0] });
+        await desktop.movePointer(left);
+        await desktop.expectScreen({ blankMonitors: [] });
+        await desktop.layOutMonitors(...BOTH);
     });
 
     it('keeps blanking after reconfigurations while the pointer moves', async () => {
@@ -41,13 +41,13 @@ describe('monitor reconfiguration', () => {
             BOTH,
         ];
         for (const layout of layouts) {
-            await session.movePointer(right);
-            await session.startJitter();
-            await session.layOutMonitors(...layout);
+            await desktop.movePointer(right);
+            await desktop.startJitter();
+            await desktop.layOutMonitors(...layout);
             await delay(1000);
-            await session.stopJitter();
-            await session.expectScreen({ monitorCount: layout.length });
+            await desktop.stopJitter();
+            await desktop.expectScreen({ monitorCount: layout.length });
         }
-        await session.restAt(left);
+        await desktop.restAt(left);
     });
 });

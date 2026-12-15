@@ -28,8 +28,8 @@ const PROBLEM =
     /JS ERROR|per-monitor-screen-blank.*\b(ERROR|WARN|CRITICAL)\b|\b(CRITICAL|WARNING)\b.*per-monitor-screen-blank/;
 
 /** A headless Shell seen the way a user of this extension sees it. */
-export class BlankingSession {
-    static async start(): Promise<BlankingSession> {
+export class TestDesktop {
+    static async start(): Promise<TestDesktop> {
         const shell = await HeadlessShell.start(gnomeVersionUnderTest());
         await shell.evaluate(
             `import('file:///container/shell-probe.js').then(module => {
@@ -37,7 +37,7 @@ export class BlankingSession {
                 globalThis.probe.hideOverview();
             })`,
         );
-        return new BlankingSession(shell);
+        return new TestDesktop(shell);
     }
 
     private seenLogLines = 0;
